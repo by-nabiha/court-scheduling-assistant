@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>District Court Case Backlog Prioritization & Scheduling Assistant</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+
+  <!-- ===================== LOGIN ===================== -->
+  <section id="loginView" class="login-wrap">
+    <div class="login-card">
+      <div class="brand-mark">⚖</div>
+      <h1>District Court Scheduling Assistant</h1>
+      <p class="muted">Case Backlog Prioritization &amp; Scheduling</p>
+      <form id="loginForm" autocomplete="off">
+        <label>Username <input id="loginUser" type="text" placeholder="e.g. clerk"></label>
+        <label>Password <input id="loginPass" type="password" placeholder="••••••"></label>
+        <button type="submit" class="btn primary full">Login</button>
+        <p id="loginError" class="error-text"></p>
+      </form>
+      <div class="demo-accounts">
+        <strong>Demo accounts</strong>
+        <table>
+          <tr><td>Court Clerk</td><td><code>clerk / clerk123</code></td></tr>
+          <tr><td>Lawyer</td><td><code>lawyer / lawyer123</code></td></tr>
+          <tr><td>Court Administrator</td><td><code>admin / admin123</code></td></tr>
+          <tr><td>Judge</td><td><code>judge / judge123</code></td></tr>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===================== APP SHELL ===================== -->
+  <section id="appView" class="hidden">
+    <header class="topbar">
+      <div class="topbar-left">
+        <span class="brand-mark small">⚖</span>
+        <div>
+          <div class="app-title">District Court Scheduling Assistant</div>
+          <div id="dashTitle" class="app-sub">Dashboard</div>
+        </div>
+      </div>
+      <div class="topbar-right">
+        <div class="bell-wrap">
+          <button id="bellBtn" class="btn ghost bell" title="Notifications">🔔 <span id="bellCount" class="bell-count hidden">0</span></button>
+          <div id="bellPanel" class="bell-panel hidden">
+            <div class="bell-head">Notifications</div>
+            <ul id="bellList"></ul>
+          </div>
+        </div>
+        <span id="userBadge" class="user-badge"></span>
+        <button id="logoutBtn" class="btn ghost">Logout</button>
+      </div>
+    </header>
+
+    <!-- ========== CLERK / LAWYER PORTAL: CASE MANAGEMENT ========== -->
+    <main id="clerkDashboard" class="dashboard hidden">
+      <!-- Summary cards -->
+      <div class="cards">
+        <div class="card"><div class="card-label">Total Cases</div><div id="statTotal" class="card-value">0</div></div>
+        <div class="card urgent"><div class="card-label">Urgent</div><div id="statUrgent" class="card-value">0</div></div>
+        <div class="card vulnerable"><div class="card-label">Vulnerable Parties</div><div id="statVulnerable" class="card-value">0</div></div>
+        <div class="card"><div class="card-label">Average Waiting</div><div id="statWait" class="card-value">0 days</div></div>
+      </div>
+
+      <div class="grid">
+        <!-- Register / update form -->
+        <section class="panel">
+          <h2 id="formTitle">Register New Case</h2>
+          <p id="roleHint" class="hint hidden"></p>
+          <form id="caseForm" novalidate>
+            <div class="row">
+              <label>Case ID <input id="fCaseId" type="text" placeholder="DC-2025-001"></label>
+              <label>Case Type
+                <select id="fCaseType"><option value="">-- select --</option></select>
+              </label>
+            </div>
+            <label>Case Title <input id="fTitle" type="text" placeholder="e.g. Ali vs. State"></label>
+            <div class="row">
+              <label>Petitioner <input id="fPetitioner" type="text"></label>
+              <label>Respondent <input id="fRespondent" type="text"></label>
+            </div>
+            <div class="row">
+              <label>Filing Date <input id="fFilingDate" type="date"></label>
+              <label>Assigned Judge
+                <span class="inline">
+                  <select id="fJudge"><option value="">-- select --</option></select>
+                  <button id="btnAddJudge" type="button" class="btn ghost small" title="Add a judge">+ Add</button>
+                </span>
+              </label>
+            </div>
+            <div id="addJudgeRow" class="inline add-judge hidden">
+              <input id="fNewJudge" type="text" placeholder="New judge name, e.g. Justice A. Khan">
+              <button id="btnSaveJudge" type="button" class="btn secondary small">Save Judge</button>
+              <button id="btnCancelJudge" type="button" class="btn ghost small">Cancel</button>
+            </div>
+
+            <fieldset>
+              <legend>Urgency</legend>
+              <label class="check"><input id="fUrgent" type="checkbox"> Mark as urgent</label>
+              <input id="fUrgencyReason" type="text" placeholder="Reason for urgency">
+              <small class="muted">Bail, Custody and Injunction cases are marked urgent automatically by court rule.</small>
+            </fieldset>
+
+            <fieldset id="vulnFieldset">
+              <legend>Vulnerable Litigant</legend>
+              <div class="row">
+                <label class="check"><input id="fMinor" type="checkbox"> Minor involved</label>
+                <label class="check"><input id="fElderly" type="checkbox"> Elderly party</label>
+              </div>
+              <input id="fVulnNote" type="text" placeholder="Details (e.g. 2 minor children)">
+            </fieldset>
+
+            <div class="actions">
+              <button id="btnRegister" type="button" class="btn primary">Register Case</button>
+              <button id="btnUpdate" type="button" class="btn secondary hidden">Save Changes</button>
+              <button id="btnClear" type="button" class="btn ghost">Clear</button>
+            </div>
+          </form>
+          <div id="validationBox" class="validation hidden"></div>
+        </section>
+
+        <!-- Case list -->
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Case List</h2>
+            <div class="filters">
+              <input id="searchBox" type="search" placeholder="Search ID, title, party…">
+              <select id="filterSelect">
+                <option value="all">All cases</option>
+                <option value="urgent">Urgent only</option>
+                <option value="vulnerable">Vulnerable only</option>
+              </select>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table class="cases">
+              <thead>
+                <tr><th>Case ID</th><th>Title</th><th>Type</th><th>Filed</th><th>Waiting</th><th>Flags</th><th>Status</th></tr>
+              </thead>
+              <tbody id="caseTableBody"></tbody>
+            </table>
+          </div>
+          <p class="muted small">Click a row to view or edit the case.</p>
+        </section>
+      </div>
+
+      <!-- Activity log -->
+      <section class="panel">
+        <div class="panel-head">
+          <h2>Activity Log</h2>
+          <button id="btnResetData" class="btn ghost small">Clear all data</button>
+        </div>
+        <ul id="activityLog" class="log"></ul>
+      </section>
+    </main>
+
+    <!-- ========== ADMINISTRATOR PORTAL: PRIORITY + SCHEDULING ========== -->
+    <main id="adminDashboard" class="dashboard hidden">
+      <div class="cards">
+        <div class="card"><div class="card-label">Pending Cases</div><div id="aStatPending" class="card-value">0</div></div>
+        <div class="card urgent"><div class="card-label">High Priority</div><div id="aStatHigh" class="card-value">0</div></div>
+        <div class="card vulnerable"><div class="card-label">Courtrooms</div><div id="aStatRooms" class="card-value">0</div></div>
+        <div class="card"><div class="card-label">Official Hearings</div><div id="aStatOfficial" class="card-value">0</div></div>
+      </div>
+
+      <nav class="tabs">
+        <button class="tab active" data-tab="tabPriority">Case Priority</button>
+        <button class="tab" data-tab="tabResources">Courtrooms &amp; Judge Leave</button>
+        <button class="tab" data-tab="tabSchedule">Hearing Schedule</button>
+      </nav>
+
+      <!-- Tab 1: priority backlog -->
+      <section id="tabPriority" class="panel tab-body">
+        <div class="panel-head">
+          <h2>Prioritized Case Backlog</h2>
+          <div class="filters">
+            <select id="strategySelect"></select>
+            <button id="btnApplyPriority" class="btn primary">Apply Priorities</button>
+          </div>
+        </div>
+        <p id="strategyDesc" class="hint"></p>
+        <div class="table-wrap">
+          <table class="cases">
+            <thead><tr><th>Rank</th><th>Case</th><th>Type</th><th>Waiting</th><th>Score</th><th>Priority</th><th>Why this rank</th></tr></thead>
+            <tbody id="priorityBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Tab 2: resources -->
+      <section id="tabResources" class="tab-body hidden">
+        <div class="grid two">
+          <section class="panel">
+            <h2>Courtrooms</h2>
+            <div class="inline">
+              <input id="newRoom" type="text" placeholder="e.g. Courtroom 1">
+              <button id="btnAddRoom" class="btn primary">Add Courtroom</button>
+            </div>
+            <ul id="roomList" class="simple-list"></ul>
+          </section>
+          <section class="panel">
+            <h2>Judge Leave (not available)</h2>
+            <div class="inline">
+              <select id="leaveJudge"><option value="">-- judge --</option></select>
+              <input id="leaveDate" type="date">
+              <button id="btnAddLeave" class="btn primary">Add</button>
+            </div>
+            <table class="cases small-table">
+              <thead><tr><th>Judge</th><th>Date</th><th></th></tr></thead>
+              <tbody id="leaveBody"></tbody>
+            </table>
+          </section>
+        </div>
+      </section>
+
+      <!-- Tab 3: schedule -->
+      <section id="tabSchedule" class="tab-body hidden">
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Hearing Schedule <span id="schedStatus" class="state-badge">No schedule</span></h2>
+            <div class="filters">
+              <label class="inline-label">Start <input id="genStart" type="date"></label>
+              <label class="inline-label">Working days
+                <select id="genDays"><option>1</option><option>2</option><option>3</option><option selected>5</option><option>10</option></select>
+              </label>
+              <button id="btnGenerate" class="btn primary">Generate Schedule</button>
+            </div>
+          </div>
+          <div id="judgeNoteBox" class="validation fail hidden"></div>
+          <div id="schedMsg" class="validation hidden"></div>
+
+          <div id="editBox" class="edit-box hidden">
+            <b id="editTitle">Change hearing</b>
+            <div class="row4">
+              <label>Date <input id="eDate" type="date"></label>
+              <label>Time <select id="eTime"></select></label>
+              <label>Courtroom <select id="eRoom"></select></label>
+              <label>Reason <input id="eReason" type="text" placeholder="Why is it changed?"></label>
+            </div>
+            <div class="actions">
+              <button id="btnSaveEdit" class="btn secondary">Save Change</button>
+              <button id="btnCancelEdit" class="btn ghost">Cancel</button>
+            </div>
+          </div>
+
+          <div class="table-wrap">
+            <table class="cases">
+              <thead><tr><th>Date</th><th>Time</th><th>Case</th><th>Judge</th><th>Courtroom</th><th></th></tr></thead>
+              <tbody id="hearingBody"></tbody>
+            </table>
+          </div>
+          <div id="conflictBox" class="hidden">
+            <h3>Cases without a slot</h3>
+            <ul id="conflictList" class="simple-list"></ul>
+          </div>
+          <div class="actions right">
+            <button id="btnSubmit" class="btn secondary">Submit to Judge for Approval</button>
+          </div>
+        </section>
+
+        <section class="panel">
+          <h2>Official (Approved) Hearings</h2>
+          <div class="table-wrap">
+            <table class="cases">
+              <thead><tr><th>Date</th><th>Time</th><th>Case</th><th>Judge</th><th>Courtroom</th></tr></thead>
+              <tbody id="officialBody"></tbody>
+            </table>
+          </div>
+        </section>
+      </section>
+
+      <section class="panel">
+        <h2>Audit Trail</h2>
+        <ul id="adminAudit" class="log"></ul>
+      </section>
+    </main>
+
+    <!-- ========== JUDGE PORTAL: REVIEW & APPROVAL ========== -->
+    <main id="judgeDashboard" class="dashboard hidden">
+      <div class="cards">
+        <div class="card"><div class="card-label">Schedule Status</div><div id="jStatStatus" class="card-value small-value">—</div></div>
+        <div class="card urgent"><div class="card-label">Hearings to Review</div><div id="jStatReview" class="card-value">0</div></div>
+        <div class="card vulnerable"><div class="card-label">My Hearings</div><div id="jStatMine" class="card-value">0</div></div>
+        <div class="card"><div class="card-label">Official Hearings</div><div id="jStatOfficial" class="card-value">0</div></div>
+      </div>
+
+      <section class="panel">
+        <h2>Recommended Hearing Schedule</h2>
+        <p id="jInfo" class="hint"></p>
+        <div class="table-wrap">
+          <table class="cases">
+            <thead><tr><th>Date</th><th>Time</th><th>Case</th><th>Priority</th><th>Judge</th><th>Courtroom</th></tr></thead>
+            <tbody id="jHearingBody"></tbody>
+          </table>
+        </div>
+        <div id="jActions" class="judge-actions">
+          <button id="btnApprove" class="btn primary">Approve Schedule</button>
+          <input id="jNote" type="text" placeholder="What should be changed? (e.g. move DC-2026-002 to Thursday)">
+          <button id="btnRequestChanges" class="btn danger">Request Changes</button>
+        </div>
+        <div id="jMsg" class="validation hidden"></div>
+      </section>
+
+      <section class="panel">
+        <h2>Official (Approved) Hearings</h2>
+        <div class="table-wrap">
+          <table class="cases">
+            <thead><tr><th>Date</th><th>Time</th><th>Case</th><th>Judge</th><th>Courtroom</th></tr></thead>
+            <tbody id="jOfficialBody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="panel">
+        <h2>Audit Trail</h2>
+        <ul id="judgeAudit" class="log"></ul>
+      </section>
+    </main>
+  </section>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <!-- Plain scripts (no modules) so the app runs by double-clicking index.html -->
+  <script src="js/models/Case.js"></script>
+  <script src="js/models/Users.js"></script>
+  <script src="js/data/CourtRepository.js"></script>
+  <script src="js/events/EventBus.js"></script>
+  <script src="js/validation/Validation.js"></script>
+  <script src="js/priority/PriorityStrategies.js"></script>
+  <script src="js/scheduling/HearingSchedule.js"></script>
+  <script src="js/scheduling/Scheduler.js"></script>
+  <script src="js/ui/Ui.js"></script>
+  <script src="js/ui/ClerkDashboard.js"></script>
+  <script src="js/ui/AdminDashboard.js"></script>
+  <script src="js/ui/JudgeDashboard.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
